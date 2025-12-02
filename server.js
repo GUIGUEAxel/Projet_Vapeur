@@ -1,68 +1,72 @@
-const express = require('express');
-const path = require('path');
-const { PrismaClient } = require('@prisma/client');
-const hbs = require("hbs");
-const { engine } = require('express-handlebars');
+// 1️⃣ Charger le secret dès le début
+import fs from "fs";
+import path from "path";
+import express from "express";
+import hbs from "hbs";
+import { engine } from "express-handlebars";
+import { PrismaClient } from "@prisma/client";
+
+// Importation des routeurs
+import genreRouter from './routers/genre.js';
+import jeuxRouter from './routers/jeux.js';
+import editeurRouter from './routers/editeur.js';
+
+// Charger le secret
+let JWT_SECRET = "defaultSecret";
+try {
+  JWT_SECRET = fs.readFileSync(process.env.JWT_SECRET_FILE, "utf8").trim();
+  console.log("JWT_SECRET chargé depuis Docker secret");
+} catch (e) {
+  console.warn("Impossible de lire JWT_SECRET, valeur par défaut utilisée");
+}
+global.JWT_SECRET = JWT_SECRET;
 
 // Initialisation de l'application
 const app = express();
 const prisma = new PrismaClient();
 
-// Configuration de Handlebars avec l'enregistrement du helper
+// Configuration Handlebars
 const hbsEngine = engine({
   extname: '.hbs',
-  layoutsDir: path.join(__dirname, 'views/layouts'),
-  partialsDir: path.join(__dirname, 'views/partials'),
+  layoutsDir: path.join(process.cwd(), 'views/layouts'),
+  partialsDir: path.join(process.cwd(), 'views/partials'),
   defaultLayout: 'main',
   helpers: {
-    ifEquals: function (arg1, arg2, options) {
-      return (arg1 === arg2) ? options.fn(this) : options.inverse(this);
-    },
-    formatDate: function (date) {
+    ifEquals: (arg1, arg2, options) => (arg1 === arg2 ? options.fn(this) : options.inverse(this)),
+    formatDate: (date) => {
       const d = new Date(date);
       const year = d.getFullYear();
-      const month = (d.getMonth() + 1).toString().padStart(2, '0'); // Mois de 01 à 12
-      const day = d.getDate().toString().padStart(2, '0'); // Jour de 01 à 31
-      return `${year}-${month}-${day}`; // Format final : YYYY-MM-DD
+      const month = (d.getMonth() + 1).toString().padStart(2, '0');
+      const day = d.getDate().toString().padStart(2, '0');
+      return `${year}-${month}-${day}`;
     },
-    eq: function (a, b) {
-      return a === b;
-    }
+    eq: (a, b) => a === b
   }
 });
 
-// Sert des fichiers statiques
-app.use(express.static(path.join(__dirname, 'public')));
+// Fichiers statiques
+app.use(express.static(path.join(process.cwd(), 'public')));
 
-// Configuration de Handlebars
+// Configuration du moteur
 app.engine('hbs', hbsEngine);
-app.set("view engine", "hbs"); // Définit Handlebars comme moteur de template
-app.set("views", path.join(__dirname, "views")); // Définit le dossier des vues
-hbs.registerPartials(path.join(__dirname, "views", "partials")); // Définit le dossier des partials
+app.set('view engine', 'hbs');
+app.set('views', path.join(process.cwd(), 'views'));
+hbs.registerPartials(path.join(process.cwd(), 'views', 'partials'));
 
-// Décortique les données du formulaire
+// Parser form data
 app.use(express.urlencoded({ extended: true }));
 
-// Importation des routeurs
-const genreRouter = require('./routers/genre');
+// Routes
 app.use('/genres', genreRouter);
-
-const jeuxRouter = require('./routers/jeux');
 app.use('/jeux', jeuxRouter);
-
-const editeurRouter = require('./routers/editeur');
 app.use('/editeurs', editeurRouter);
 
-// Route principale "/" avec récupération des jeux mis en avant
 app.get('/', async (req, res) => {
   try {
-    // Récupération des jeux mis en avant
     const jeuxMisEnAvant = await prisma.jeu.findMany({
       where: { misEnAvant: true },
       orderBy: { titre: 'asc' }
     });
-
-    // Affichage de la vue "index.hbs" avec les jeux récupérés
     res.render('index', { jeuxMisEnAvant });
   } catch (error) {
     console.error("Erreur lors de la récupération des jeux mis en avant :", error);

@@ -1,6 +1,7 @@
-const express = require('express');
+import express from "express";
+import { PrismaClient } from "@prisma/client";
+
 const router = express.Router();
-const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 // Route pour afficher la liste des éditeurs
@@ -113,4 +114,4 @@ router.post('/:id/delete', async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

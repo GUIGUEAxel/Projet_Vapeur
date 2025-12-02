@@ -1,0 +1,28 @@
+
+services:
+  app:
+    build: .
+    container_name: vapeur_app
+    ports:
+      - "3000:3000"   # pour tester directement
+    volumes:
+      - ./prisma/database.db:/app/prisma/database.db
+    environment:
+      DATABASE_URL: "file:./database.db"
+      JWT_SECRET_FILE: "/run/secrets/jwt_secret"
+    secrets:
+      - jwt_secret
+
+  nginx:
+    image: nginx
+    container_name: vapeur_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - app
+
+secrets:
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
