@@ -21,6 +21,17 @@ try {
 }
 global.JWT_SECRET = JWT_SECRET;
 
+let DB_PASSWORD = "defaultPass";
+try {
+  DB_PASSWORD = fs.readFileSync(process.env.DB_PASSWORD_FILE, "utf8").trim();
+  console.log("DB_PASSWORD chargé depuis Docker secret");
+} catch (e) {
+  console.warn("Impossible de lire DB_PASSWORD, valeur par défaut utilisée");
+}
+
+global.DB_PASSWORD = DB_PASSWORD;
+
+
 // Initialisation de l'application
 const app = express();
 const prisma = new PrismaClient();
